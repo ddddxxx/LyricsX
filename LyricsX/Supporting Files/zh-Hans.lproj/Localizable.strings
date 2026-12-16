@@ -15,3 +15,7 @@
 
 /* alert title */
 "Unable to enable Touch Bar lyrics." = "无法启用触控栏歌词。";
+
+/* Menu bar switch */
+"Reveal menu bar items" = "展开菜单栏项目，暂时隐藏歌词";
+"Restore notch lyrics" = "恢复刘海左侧歌词";

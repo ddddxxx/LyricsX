@@ -41,6 +41,14 @@ Download from [releases](https://github.com/ddddxxx/LyricsX/releases).
 - Auto launch & quit with music player.
 - Automatic conversion between Traditional Chinese and Simplified Chinese.
 
+### Pin menu bar lyrics beside the notch
+
+In the LyricsX menu, turn on **Enable Menu Bar Lyrics** and **Pin Lyrics to the Left of the Notch**.
+Each line ends just to the left of the camera cutout. On a Mac without a notch, it ends at the top center of the primary display.
+
+Long lines can cover app menus. Click the LyricsX double chevron to reveal them, then click it again to restore the current line.
+Turn off pinning to return to your previous menu bar layout.
+
 ### Lyrics Editor
 
 LyricsX use custom lyrics file format "LRCX" which support word time tag, multi-language translation and more. Currently there's no official LRCX editor. You can use [Lrcx_Creator](https://github.com/Doublefire-Chen/Lrcx_Creator) for now (see [#544](https://github.com/ddddxxx/LyricsX/issues/544), thanks to [@Doublefire-Chen](https://github.com/Doublefire-Chen)). Or use normal LRC editor, as LRCX is compatible with LRC.

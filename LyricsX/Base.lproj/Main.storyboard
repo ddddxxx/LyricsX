@@ -273,6 +273,17 @@
                                 </binding>
                             </connections>
                         </menuItem>
+                        <menuItem title="Pin Lyrics to the Left of the Notch" id="uaL-GC-n02">
+                            <modifierMask key="keyEquivalentModifierMask"/>
+                            <connections>
+                                <binding destination="YC0-xP-lPo" name="enabled" keyPath="values.MenuBarLyricsEnabled" id="LmM-3z-5Jn"/>
+                                <binding destination="YC0-xP-lPo" name="value" keyPath="values.PinMenuBarLyrics" id="LxB-Y7-2uQ">
+                                    <dictionary key="options">
+                                        <bool key="NSValidatesImmediately" value="YES"/>
+                                    </dictionary>
+                                </binding>
+                            </connections>
+                        </menuItem>
                         <menuItem title="Enable Karaoke Lyrics" tag="101" id="GGU-uz-d9h">
                             <modifierMask key="keyEquivalentModifierMask"/>
                             <connections>

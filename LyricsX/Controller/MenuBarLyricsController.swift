@@ -22,69 +22,124 @@ class MenuBarLyricsController {
     static let shared = MenuBarLyricsController()
     
     let statusItem: NSStatusItem
-    var lyricsItem: NSStatusItem?
-    var buttonImage = #imageLiteral(resourceName: "status_bar_icon")
-    var buttonlength: CGFloat = 30
+    private var lyricsItem: NSStatusItem?
+    private var lyricsPanel: NotchLyricsPanel?
+    private var disclosureItem: NSStatusItem?
+    private var showingMenuItems = false
+    private let buttonImage = #imageLiteral(resourceName: "status_bar_icon")
+    private let iconWidth: CGFloat = 16
     
-    private var screenLyrics = "" {
-        didSet {
-            DispatchQueue.main.async {
-                self.updateStatusItem()
-            }
-        }
-    }
-    
+    private var screenLyrics = ""
+
     private var cancelBag = Set<AnyCancellable>()
     
     private init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        AppController.shared.$currentLyrics
-            .combineLatest(AppController.shared.$currentLineIndex)
+        let controller = AppController.shared
+        controller.$currentLyrics.combineLatest(controller.$currentLineIndex)
             .receive(on: DispatchQueue.lyricsDisplay.cx)
-            .invoke(MenuBarLyricsController.handleLyricsDisplay, weaklyOn: self)
+            .map { lyrics, index -> String in
+                guard let lyrics = lyrics, let index = index, lyrics.lines.indices.contains(index) else {
+                    return ""
+                }
+                let line = lyrics.lines[index].content
+                if let converter = ChineseConverter.shared, lyrics.metadata.language?.hasPrefix("zh") == true {
+                    return converter.convert(line)
+                }
+                return line
+            }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main.cx)
+            .sink { [weak self] line in
+                self?.screenLyrics = line
+                self?.updateStatusItem()
+            }
+            .store(in: &cancelBag)
+        selectedPlayer.playbackStateWillChange
+            .signal()
+            .receive(on: DispatchQueue.main.cx)
+            .invoke(MenuBarLyricsController.updateStatusItem, weaklyOn: self)
             .store(in: &cancelBag)
         workspaceNC.cx
             .publisher(for: NSWorkspace.didActivateApplicationNotification)
             .signal()
             .invoke(MenuBarLyricsController.updateStatusItem, weaklyOn: self)
             .store(in: &cancelBag)
-        defaults.publisher(for: [.menuBarLyricsEnabled, .combinedMenubarLyrics])
+        defaults.publisher(for: [.menuBarLyricsEnabled, .pinMenuBarLyrics, .combinedMenubarLyrics,
+                                 .disableLyricsWhenPaused, .disableLyricsWhenSreenShot])
             .prepend()
+            .receive(on: DispatchQueue.main.cx)
             .invoke(MenuBarLyricsController.updateStatusItem, weaklyOn: self)
             .store(in: &cancelBag)
     }
     
-    private func handleLyricsDisplay(event: (lyrics: Lyrics?, index: Int?)) {
-        guard !defaults[.disableLyricsWhenPaused] || selectedPlayer.playbackState.isPlaying,
-            let lyrics = event.lyrics,
-            let index = event.index else {
-            screenLyrics = ""
-            return
-        }
-        var newScreenLyrics = lyrics.lines[index].content
-        if let converter = ChineseConverter.shared, lyrics.metadata.language?.hasPrefix("zh") == true {
-            newScreenLyrics = converter.convert(newScreenLyrics)
-        }
-        if newScreenLyrics == screenLyrics {
-            return
-        }
-        screenLyrics = newScreenLyrics
-    }
-    
     @objc private func updateStatusItem() {
-        guard defaults[.menuBarLyricsEnabled], !screenLyrics.isEmpty else {
+        let enabled = defaults[.menuBarLyricsEnabled]
+        let pinned = enabled && defaults[.pinMenuBarLyrics]
+        let hasLine = enabled && !screenLyrics.isEmpty
+            && (!defaults[.disableLyricsWhenPaused] || selectedPlayer.playbackState.isPlaying)
+        updateDisclosureItem(enabled: pinned)
+
+        if pinned {
+            lyricsItem = nil
+            setImageStatusItem()
+            if lyricsPanel == nil {
+                lyricsPanel = NotchLyricsPanel(statusButton: statusItem.button)
+            }
+            lyricsPanel?.sharingType = defaults[.disableLyricsWhenSreenShot] ? .none : .readOnly
+            lyricsPanel?.displayLine(hasLine && !showingMenuItems ? screenLyrics : "")
+            return
+        }
+
+        lyricsPanel?.displayLine("")
+        lyricsPanel = nil
+        if !hasLine {
             setImageStatusItem()
             lyricsItem = nil
-            return
-        }
-        
-        if defaults[.combinedMenubarLyrics] {
+        } else if defaults[.combinedMenubarLyrics] {
             updateCombinedStatusLyrics()
         } else {
             updateSeparateStatusLyrics()
         }
     }
-    
+
+    // The system's overflow control disappears when all icons fit. Keep a separate
+    // switch for leaving the underlying menus exposed across lyric changes.
+    private func updateDisclosureItem(enabled: Bool) {
+        if enabled && disclosureItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: iconWidth)
+            item.button?.target = self
+            item.button?.action = #selector(toggleMenuItems)
+            disclosureItem = item
+            updateDisclosureIcon()
+        } else if !enabled, let item = disclosureItem {
+            NSStatusBar.system.removeStatusItem(item)
+            disclosureItem = nil
+            showingMenuItems = false
+        }
+    }
+
+    @objc private func toggleMenuItems() {
+        showingMenuItems.toggle()
+        updateDisclosureIcon()
+        updateStatusItem()
+    }
+
+    private func updateDisclosureIcon() {
+        guard let button = disclosureItem?.button else { return }
+        let title = showingMenuItems
+            ? NSLocalizedString("Restore notch lyrics", comment: "Menu bar switch")
+            : NSLocalizedString("Reveal menu bar items", comment: "Menu bar switch")
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
+        if #available(macOS 11, *) {
+            let symbol = showingMenuItems ? "chevron.right.2" : "chevron.left.2"
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        } else {
+            button.title = showingMenuItems ? "»" : "«"
+        }
+    }
+
     private func updateSeparateStatusLyrics() {
         setImageStatusItem()
         
@@ -121,7 +176,7 @@ class MenuBarLyricsController {
     private func setImageStatusItem() {
         statusItem.title = ""
         statusItem.image = buttonImage
-        statusItem.length = buttonlength
+        statusItem.length = disclosureItem == nil ? 30 : iconWidth
     }
 }
 
