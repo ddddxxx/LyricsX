@@ -15,3 +15,7 @@
 
 /* alert title */
 "Unable to enable Touch Bar lyrics." = "Unable to enable Touch Bar lyrics.";
+
+/* Menu bar switch */
+"Reveal menu bar items" = "Reveal menu bar items";
+"Restore notch lyrics" = "Restore notch lyrics";

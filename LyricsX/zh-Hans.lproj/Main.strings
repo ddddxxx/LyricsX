@@ -76,5 +76,8 @@
 /* Class = "NSMenuItem"; title = "Quit LyricsX"; ObjectID = "RPR-IV-34T"; */
 "RPR-IV-34T.title" = "退出 LyricsX";
 
+/* Class = "NSMenuItem"; title = "Pin Lyrics to the Left of the Notch"; ObjectID = "uaL-GC-n02"; */
+"uaL-GC-n02.title" = "将歌词固定在刘海左侧";
+
 /* Class = "NSMenuItem"; title = "Enable Menu Bar Lyrics"; ObjectID = "Z7d-yp-uRx"; */
 "Z7d-yp-uRx.title" = "启用菜单栏歌词";

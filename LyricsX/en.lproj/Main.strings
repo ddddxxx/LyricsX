@@ -76,5 +76,8 @@
 /* Class = "NSMenuItem"; title = "Quit LyricsX"; ObjectID = "RPR-IV-34T"; */
 "RPR-IV-34T.title" = "Quit LyricsX";
 
+/* Class = "NSMenuItem"; title = "Pin Lyrics to the Left of the Notch"; ObjectID = "uaL-GC-n02"; */
+"uaL-GC-n02.title" = "Pin Lyrics to the Left of the Notch";
+
 /* Class = "NSMenuItem"; title = "Enable Menu Bar Lyrics"; ObjectID = "Z7d-yp-uRx"; */
 "Z7d-yp-uRx.title" = "Enable Menu Bar Lyrics";
