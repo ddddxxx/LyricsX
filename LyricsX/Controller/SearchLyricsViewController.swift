@@ -110,10 +110,7 @@ class SearchLyricsViewController: NSViewController, NSTableViewDelegate, NSTable
         
         let lrc = searchResult[index]
         lrc.associateWithTrack(track)
-        AppController.shared.currentLyrics = lrc
-        if defaults[.writeToiTunesAutomatically] {
-            AppController.shared.writeToiTunes(overwrite: true)
-        }
+        AppController.shared.setLyricsManually(lrc, for: track, writeToiTunes: defaults[.writeToiTunesAutomatically])
     }
     
     // MARK: - LyricsSourceDelegate

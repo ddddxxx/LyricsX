@@ -210,14 +210,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
             return
         }
         defaults[.noSearchingTrackIds].append(track.id)
-        if defaults[.writeToiTunesAutomatically] {
-            track.setLyrics("")
-        }
         if let url = AppController.shared.currentLyrics?.metadata.localURL {
             try? FileManager.default.removeItem(at: url)
         }
-        AppController.shared.currentLyrics = nil
-        AppController.shared.searchCanceller?.cancel()
+        AppController.shared.setLyricsManually(nil, for: track, writeToiTunes: defaults[.writeToiTunesAutomatically])
     }
     
     @IBAction func doNotSearchLyricsForThisAlbum(_ sender: Any?) {
@@ -226,13 +222,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenu
             return
         }
         defaults[.noSearchingAlbumNames].append(album)
-        if defaults[.writeToiTunesAutomatically] {
-            track.setLyrics("")
-        }
         if let url = AppController.shared.currentLyrics?.metadata.localURL {
             try? FileManager.default.removeItem(at: url)
         }
-        AppController.shared.currentLyrics = nil
+        AppController.shared.setLyricsManually(nil, for: track, writeToiTunes: defaults[.writeToiTunesAutomatically])
     }
     
     func registerUserDefaults() {
