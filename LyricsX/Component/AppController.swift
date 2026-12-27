@@ -21,7 +21,7 @@ class AppController: NSObject {
     
     let lyricsManager = LyricsProviders.Group()
     
-    @Published var currentLyrics: Lyrics? {
+    @Published private(set) var currentLyrics: Lyrics? {
         willSet {
             willChangeValue(forKey: "lyricsOffset")
             currentLineIndex = nil
@@ -34,8 +34,8 @@ class AppController: NSObject {
     
     @Published var currentLineIndex: Int?
     
-    var searchRequest: LyricsSearchRequest?
-    var searchCanceller: Cancellable?
+    private var searchID: UUID?
+    private var searchCanceller: Cancellable?
     
     private var cancelBag = Set<AnyCancellable>()
     
@@ -54,6 +54,7 @@ class AppController: NSObject {
         super.init()
         selectedPlayer.currentTrackWillChange
             .signal()
+            .prepend()
             .receive(on: DispatchQueue.lyricsDisplay.cx)
             .invoke(AppController.currentTrackChanged, weaklyOn: self)
             .store(in: &cancelBag)
@@ -70,7 +71,6 @@ class AppController: NSObject {
                     NSApplication.shared.terminate(nil)
                 }
             }.store(in: &cancelBag)
-        currentTrackChanged()
     }
     
     var currentLineCheckSchedule: Cancellable?
@@ -94,10 +94,10 @@ class AppController: NSObject {
         }
     }
     
-    func writeToiTunes(overwrite: Bool) {
+    func writeToiTunes(overwrite: Bool, for track: MusicTrack? = selectedPlayer.currentTrack) {
         guard selectedPlayer.name == .appleMusic,
             let currentLyrics = currentLyrics,
-            let sbTrack = selectedPlayer.currentTrack?.originalTrack,
+            let sbTrack = track?.originalTrack,
             overwrite || (sbTrack.value(forKey: "lyrics") as! String?)?.isEmpty != false else {
             return
         }
@@ -124,13 +124,36 @@ class AppController: NSObject {
         sbTrack.setValue(replaced, forKey: "lyrics")
     }
     
-    func currentTrackChanged() {
+    private func cancelAutomaticSearch() {
+        searchID = nil
+        searchCanceller?.cancel()
+        searchCanceller = nil
+    }
+
+    func setLyricsManually(_ lyrics: Lyrics?, for track: MusicTrack, writeToiTunes: Bool) {
+        DispatchQueue.lyricsDisplay.async {
+            guard selectedPlayer.currentTrack == track else {
+                return
+            }
+            self.cancelAutomaticSearch()
+            self.currentLyrics = lyrics
+            if writeToiTunes {
+                if lyrics == nil {
+                    track.setLyrics("")
+                } else {
+                    self.writeToiTunes(overwrite: true, for: track)
+                }
+            }
+        }
+    }
+
+    private func currentTrackChanged() {
+        cancelAutomaticSearch()
         if currentLyrics?.metadata.needsPersist == true {
             currentLyrics?.persist()
         }
         currentLyrics = nil
         currentLineIndex = nil
-        searchCanceller?.cancel()
         guard let track = selectedPlayer.currentTrack else {
             return
         }
@@ -202,26 +225,31 @@ class AppController: NSObject {
         
         let duration = track.duration ?? 0
         let req = LyricsSearchRequest(searchTerm: .info(title: title, artist: artist), duration: duration, limit: 5)
-        searchRequest = req
+        // A cancelled search can still have queued callbacks, even for the same track.
+        let searchID = UUID()
+        self.searchID = searchID
         searchCanceller = lyricsManager.lyricsPublisher(request: req)
             .timeout(.seconds(10), scheduler: DispatchQueue.lyricsDisplay.cx)
+            .receive(on: DispatchQueue.lyricsDisplay.cx)
             .sink(receiveCompletion: { [unowned self] _ in
+                guard self.searchID == searchID, selectedPlayer.currentTrack == track else {
+                    return
+                }
+                self.searchID = nil
                 if defaults[.writeToiTunesAutomatically] {
-                    self.writeToiTunes(overwrite: true)
+                    self.writeToiTunes(overwrite: true, for: track)
                 }
             }, receiveValue: { [unowned self] lyrics in
-                self.lyricsReceived(lyrics: lyrics)
+                guard self.searchID == searchID, selectedPlayer.currentTrack == track, lyrics.metadata.request == req else {
+                    return
+                }
+                self.lyricsReceived(lyrics: lyrics, for: track)
             })
     }
     
     // MARK: LyricsSourceDelegate
     
-    func lyricsReceived(lyrics: Lyrics) {
-        guard let req = searchRequest,
-            lyrics.metadata.request == req,
-            let track = selectedPlayer.currentTrack else {
-            return
-        }
+    private func lyricsReceived(lyrics: Lyrics, for track: MusicTrack) {
         if defaults[.strictSearchEnabled] && !lyrics.isMatched() {
             return
         }
@@ -260,7 +288,7 @@ extension AppController {
         lrc.filtrate()
         lrc.recognizeLanguage()
         lrc.metadata.needsPersist = true
-        currentLyrics = lrc
+        setLyricsManually(lrc, for: track, writeToiTunes: false)
         if let index = defaults[.noSearchingTrackIds].firstIndex(of: track.id) {
             defaults[.noSearchingTrackIds].remove(at: index)
         }
