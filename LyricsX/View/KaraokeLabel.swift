@@ -172,7 +172,17 @@ class KaraokeLabel: NSTextField {
         progressLayer.mask = mask
 
         guard let index = progress.firstIndex(where: { $0.0 > 0 }) else { return }
-        var map = progress.map { ($0.0, line.offset(charIndex: $0.1).primary) }
+        // LyricsKit counts Characters, but Core Text expects UTF-16 offsets.
+        var utf16Offsets = [0]
+        var offset = 0
+        for character in attrString.string {
+            offset += character.utf16.count
+            utf16Offsets.append(offset)
+        }
+        var map = progress.map { time, characterIndex in
+            let index = characterIndex.clamped(to: utf16Offsets.indices)
+            return (time, line.offset(charIndex: utf16Offsets[index]).primary)
+        }
         if index > 0 {
             let progress = map[index - 1].1 + CGFloat(map[index - 1].0) * (map[index].1 - map[index - 1].1) / CGFloat(map[index].0 - map[index - 1].0)
             map.replaceSubrange(..<index, with: [(0, progress)])
