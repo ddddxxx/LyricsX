@@ -174,7 +174,10 @@ class KaraokeLabel: NSTextField {
         guard let index = progress.firstIndex(where: { $0.0 > 0 }) else { return }
         var map = progress.map { ($0.0, line.offset(charIndex: $0.1).primary) }
         if index > 0 {
-            let progress = map[index - 1].1 + CGFloat(map[index - 1].0) * (map[index].1 - map[index - 1].1) / CGFloat(map[index].0 - map[index - 1].0)
+            let (startTime, startOffset) = map[index - 1]
+            let (endTime, endOffset) = map[index]
+            let fraction = CGFloat(-startTime / (endTime - startTime))
+            let progress = startOffset + fraction * (endOffset - startOffset)
             map.replaceSubrange(..<index, with: [(0, progress)])
         }
 
